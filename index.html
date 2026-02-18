@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>百名山アクセスマップ</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+* { margin:0; padding:0; box-sizing:border-box; }
+
+body {
+  font-family: 'Noto Sans JP', sans-serif;
+  background: #f0ede8;
+  height: 100vh;
+  overflow: hidden;
+  display: flex;
+}
+
+/* ===== SIDEBAR ===== */
+.sidebar {
+  width: 240px;
+  background: white;
+  height: 100vh;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 24px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  z-index: 1000;
+  flex-shrink: 0;
+  box-shadow: 1px 0 0 rgba(0,0,0,0.08);
+}
+
+.sidebar::-webkit-scrollbar { width: 0; }
+
+.title-block { display: flex; flex-direction: column; gap: 3px; }
+
+.title-main {
+  font-size: 15px;
+  font-weight: 700;
+  color: #1a1a1a;
+  line-height: 1.4;
+}
+
+.title-sub {
+  font-size: 11px;
+  color: #999;
+  font-weight: 300;
+}
+
+.divider { height: 1px; background: #f0f0f0; }
+
+/* Section */
+.section { display: flex; flex-direction: column; gap: 7px; }
+
+.section-label {
+  font-size: 11px;
+  color: #999;
+  font-weight: 400;
+  letter-spacing: 0.03em;
+}
+
+/* Select */
+select {
+  width: 100%;
+  background: white;
+  border: 1px solid #e0e0e0;
+  border-radius: 6px;
+  padding: 7px 28px 7px 10px;
+  font-family: 'Noto Sans JP', sans-serif;
+  font-size: 13px;
+  color: #1a1a1a;
+  outline: none;
+  cursor: pointer;
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%23999'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+}
+
+select:focus { border-color: #aaa; }
+
+/* Legend */
+.legend-bar {
+  height: 8px;
+  border-radius: 4px;
+  background: linear-gradient(to right, #d4e8d4, #2d6a4f);
+  margin-top: 2px;
+}
+
+.legend-labels {
+  display: flex;
+  justify-content: space-between;
+  font-size: 10px;
+  color: #aaa;
+  margin-top: 4px;
+}
+
+.legend-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: #666;
+}
+
+.legend-dot {
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+/* Stats */
+.stats-block { display: flex; flex-direction: column; gap: 5px; }
+
+.stats-title {
+  font-size: 11px;
+  color: #999;
+  font-weight: 400;
+}
+
+.stats-name {
+  font-size: 13px;
+  font-weight: 700;
+  color: #1a1a1a;
+  margin-bottom: 2px;
+}
+
+.stats-row {
+  font-size: 12px;
+  color: #555;
+  line-height: 1.9;
+}
+
+.stats-row span {
+  color: #1a1a1a;
+  font-weight: 500;
+}
+
+/* Detail */
+.detail-block { display: flex; flex-direction: column; gap: 10px; }
+
+.detail-name {
+  font-size: 15px;
+  font-weight: 700;
+  color: #1a1a1a;
+}
+
+.detail-meta {
+  font-size: 11px;
+  color: #999;
+  margin-top: -6px;
+}
+
+.detail-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.detail-card {
+  background: #f8f7f5;
+  border-radius: 8px;
+  padding: 10px 12px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.dc-label {
+  font-size: 11px;
+  color: #999;
+}
+
+.dc-right { text-align: right; }
+
+.dc-time {
+  font-size: 15px;
+  font-weight: 700;
+  color: #1a1a1a;
+}
+
+.dc-cost {
+  font-size: 11px;
+  color: #aaa;
+}
+
+.detail-note {
+  font-size: 10px;
+  color: #bbb;
+  line-height: 1.6;
+}
+
+.detail-empty {
+  font-size: 12px;
+  color: #bbb;
+  line-height: 1.8;
+}
+
+/* ===== MAP ===== */
+#map {
+  flex: 1;
+  height: 100vh;
+}
+
+/* Popup */
+.leaflet-popup-content-wrapper {
+  border-radius: 10px;
+  box-shadow: 0 4px 20px rgba(0,0,0,0.12);
+  border: 1px solid rgba(0,0,0,0.06);
+  padding: 0;
+  overflow: hidden;
+}
+.leaflet-popup-content { margin: 0; }
+.leaflet-popup-tip { display: none; }
+.leaflet-popup-tip-container { display: none; }
+.leaflet-popup-close-button {
+  color: #bbb !important;
+  top: 6px !important;
+  right: 8px !important;
+}
+
+.popup-body {
+  padding: 12px 14px;
+  min-width: 180px;
+  font-family: 'Noto Sans JP', sans-serif;
+}
+.popup-name { font-size: 13px; font-weight: 700; color: #1a1a1a; margin-bottom: 1px; }
+.popup-pref { font-size: 11px; color: #aaa; margin-bottom: 8px; }
+.popup-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 4px 0;
+  border-top: 1px solid #f5f5f5;
+  font-size: 12px;
+}
+.popup-row-label { color: #999; }
+.popup-row-val { font-weight: 700; color: #1a1a1a; }
+.popup-row-cost { font-size: 10px; color: #bbb; }
+</style>
+</head>
+<body>
+
+<div class="sidebar">
+  <div class="title-block">
+    <div class="title-main">百名山<br>アクセスマップ</div>
+    <div class="title-sub">登山口までの所要時間</div>
+  </div>
+
+  <div class="divider"></div>
+
+  <div class="section">
+    <div class="section-label">出発地</div>
+    <select id="city-select" onchange="onCityChange()">
+      <option value="tokyo">東京（新宿）</option>
+      <option value="osaka">大阪（梅田）</option>
+      <option value="nagoya">名古屋</option>
+      <option value="fukuoka">福岡（博多）</option>
+    </select>
+  </div>
+
+  <div class="section">
+    <div class="section-label">交通手段</div>
+    <select id="mode-select" onchange="onModeChange()">
+      <option value="car">🚗 車</option>
+      <option value="transit">🚃 公共交通機関</option>
+    </select>
+  </div>
+
+  <div class="section">
+    <div class="section-label">表示フィルター</div>
+    <select id="filter-select" onchange="onFilterChange()">
+      <option value="all">すべて</option>
+      <option value="near">〜3時間圏内</option>
+      <option value="mid">3〜6時間圏内</option>
+      <option value="far">6時間〜</option>
+    </select>
+  </div>
+
+  <div class="divider"></div>
+
+  <div class="section">
+    <div class="section-label" id="legend-label">凡例（車での所要時間）</div>
+    <div style="display:flex;flex-direction:column;gap:5px;margin-top:2px;">
+      <div class="legend-item"><div class="legend-dot" style="background:#2d6a4f"></div> 〜3時間</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#d4790a"></div> 3〜6時間</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#b83232"></div> 6時間〜</div>
+    </div>
+  </div>
+
+  <div class="divider"></div>
+
+  <div class="stats-block">
+    <div class="stats-title">統計</div>
+    <div class="stats-name" id="stats-city">東京（新宿）</div>
+    <div class="stats-row">
+      〜3h圏内: <span id="c-near">—</span> 箇所<br>
+      3〜6h圏内: <span id="c-mid">—</span> 箇所<br>
+      6h〜: <span id="c-far">—</span> 箇所
+    </div>
+  </div>
+
+  <div class="divider"></div>
+
+  <div id="detail-area">
+    <div class="detail-empty">マーカーをクリックすると詳細が表示されます</div>
+  </div>
+</div>
+
+<div id="map"></div>
+
+<script>
+const CITIES = {
+  tokyo:   { name: '東京（新宿）',   lat: 35.689, lng: 139.700 },
+  osaka:   { name: '大阪（梅田）',   lat: 34.702, lng: 135.496 },
+  nagoya:  { name: '名古屋',         lat: 35.170, lng: 136.882 },
+  fukuoka: { name: '福岡（博多）',   lat: 33.590, lng: 130.421 },
+};
+
+const MOUNTAINS = [
+  { id:1,  name:"利尻山",         pref:"北海道",          elev:1721, lat:45.174, lng:141.234 },
+  { id:2,  name:"大雪山（旭岳）", pref:"北海道",          elev:2291, lat:43.665, lng:142.860 },
+  { id:3,  name:"十勝岳",         pref:"北海道",          elev:2077, lat:43.415, lng:142.696 },
+  { id:4,  name:"羊蹄山",         pref:"北海道",          elev:1898, lat:42.828, lng:140.801 },
+  { id:5,  name:"八甲田山",       pref:"青森",            elev:1585, lat:40.650, lng:140.881 },
+  { id:6,  name:"岩木山",         pref:"青森",            elev:1625, lat:40.654, lng:140.302 },
+  { id:7,  name:"岩手山",         pref:"岩手",            elev:2038, lat:39.853, lng:141.003 },
+  { id:8,  name:"鳥海山",         pref:"山形・秋田",      elev:2236, lat:39.101, lng:140.048 },
+  { id:9,  name:"月山",           pref:"山形",            elev:1984, lat:38.554, lng:140.013 },
+  { id:10, name:"飯豊山",         pref:"山形・福島",      elev:2105, lat:37.870, lng:139.773 },
+  { id:11, name:"安達太良山",     pref:"福島",            elev:1700, lat:37.617, lng:140.281 },
+  { id:12, name:"磐梯山",         pref:"福島",            elev:1816, lat:37.603, lng:140.070 },
+  { id:13, name:"燧ヶ岳",         pref:"福島",            elev:2356, lat:37.001, lng:139.284 },
+  { id:14, name:"至仏山",         pref:"群馬",            elev:2228, lat:36.928, lng:139.200 },
+  { id:15, name:"谷川岳",         pref:"群馬・新潟",      elev:1977, lat:36.834, lng:138.952 },
+  { id:16, name:"男体山",         pref:"栃木",            elev:2486, lat:36.770, lng:139.490 },
+  { id:17, name:"那須岳",         pref:"栃木",            elev:1915, lat:37.131, lng:139.969 },
+  { id:18, name:"日光白根山",     pref:"群馬・栃木",      elev:2578, lat:36.793, lng:139.376 },
+  { id:19, name:"赤城山",         pref:"群馬",            elev:1828, lat:36.572, lng:139.191 },
+  { id:20, name:"筑波山",         pref:"茨城",            elev:877,  lat:36.225, lng:140.107 },
+  { id:21, name:"丹沢山",         pref:"神奈川",          elev:1567, lat:35.479, lng:139.158 },
+  { id:22, name:"大菩薩嶺",       pref:"山梨",            elev:2057, lat:35.721, lng:138.752 },
+  { id:23, name:"富士山",         pref:"静岡・山梨",      elev:3776, lat:35.363, lng:138.731 },
+  { id:24, name:"北岳",           pref:"山梨",            elev:3193, lat:35.675, lng:138.238 },
+  { id:25, name:"甲斐駒ヶ岳",     pref:"山梨・長野",      elev:2967, lat:35.757, lng:138.237 },
+  { id:26, name:"仙丈ヶ岳",       pref:"山梨・長野",      elev:3033, lat:35.693, lng:138.168 },
+  { id:27, name:"槍ヶ岳",         pref:"長野・岐阜",      elev:3180, lat:36.341, lng:137.648 },
+  { id:28, name:"奥穂高岳",       pref:"長野・岐阜",      elev:3190, lat:36.289, lng:137.648 },
+  { id:29, name:"常念岳",         pref:"長野",            elev:2857, lat:36.301, lng:137.797 },
+  { id:30, name:"剱岳",           pref:"富山",            elev:2999, lat:36.621, lng:137.622 },
+  { id:31, name:"立山（雄山）",   pref:"富山",            elev:3015, lat:36.583, lng:137.619 },
+  { id:32, name:"白馬岳",         pref:"長野・富山",      elev:2932, lat:36.758, lng:137.761 },
+  { id:33, name:"薬師岳",         pref:"富山",            elev:2926, lat:36.563, lng:137.632 },
+  { id:34, name:"御嶽山",         pref:"長野・岐阜",      elev:3067, lat:35.893, lng:137.480 },
+  { id:35, name:"乗鞍岳",         pref:"長野・岐阜",      elev:3026, lat:36.107, lng:137.553 },
+  { id:36, name:"木曽駒ヶ岳",     pref:"長野",            elev:2956, lat:35.776, lng:137.797 },
+  { id:37, name:"空木岳",         pref:"長野",            elev:2864, lat:35.680, lng:137.799 },
+  { id:38, name:"八ヶ岳（赤岳）", pref:"山梨・長野",      elev:2899, lat:35.970, lng:138.370 },
+  { id:39, name:"金峰山",         pref:"山梨・長野",      elev:2599, lat:35.733, lng:138.573 },
+  { id:40, name:"霧ヶ峰",         pref:"長野",            elev:1925, lat:36.068, lng:138.210 },
+  { id:41, name:"浅間山",         pref:"長野・群馬",      elev:2568, lat:36.406, lng:138.524 },
+  { id:42, name:"白山",           pref:"石川・岐阜",      elev:2702, lat:36.153, lng:136.771 },
+  { id:43, name:"荒島岳",         pref:"福井",            elev:1523, lat:35.976, lng:136.652 },
+  { id:44, name:"火打山",         pref:"新潟",            elev:2462, lat:36.941, lng:138.082 },
+  { id:45, name:"妙高山",         pref:"新潟",            elev:2454, lat:36.867, lng:138.113 },
+  { id:46, name:"苗場山",         pref:"新潟・長野",      elev:2145, lat:36.873, lng:138.673 },
+  { id:47, name:"越後駒ヶ岳",     pref:"新潟",            elev:2003, lat:37.021, lng:138.951 },
+  { id:48, name:"平ヶ岳",         pref:"新潟・群馬",      elev:2141, lat:37.003, lng:139.080 },
+  { id:49, name:"大台ヶ原山",     pref:"奈良・三重",      elev:1695, lat:34.183, lng:136.123 },
+  { id:50, name:"大峰山",         pref:"奈良",            elev:1915, lat:34.244, lng:135.871 },
+  { id:51, name:"伯耆大山",       pref:"鳥取",            elev:1729, lat:35.372, lng:133.537 },
+  { id:52, name:"剣山",           pref:"徳島",            elev:1955, lat:33.848, lng:134.088 },
+  { id:53, name:"石鎚山",         pref:"愛媛",            elev:1982, lat:33.767, lng:133.112 },
+  { id:54, name:"九重山",         pref:"大分",            elev:1791, lat:33.103, lng:131.240 },
+  { id:55, name:"祖母山",         pref:"大分・宮崎",      elev:1756, lat:32.830, lng:131.341 },
+  { id:56, name:"霧島山",         pref:"鹿児島・宮崎",    elev:1700, lat:31.940, lng:130.862 },
+  { id:57, name:"開聞岳",         pref:"鹿児島",          elev:924,  lat:31.180, lng:130.528 },
+  { id:58, name:"宮之浦岳",       pref:"鹿児島（屋久島）",elev:1936, lat:30.330, lng:130.530 },
+  { id:59, name:"富士山",         pref:"静岡・山梨",      elev:3776, lat:35.363, lng:138.731 },
+  { id:60, name:"塩見岳",         pref:"静岡・長野",      elev:3052, lat:35.503, lng:138.161 },
+  { id:61, name:"赤石岳",         pref:"静岡",            elev:3120, lat:35.379, lng:138.053 },
+  { id:62, name:"聖岳",           pref:"静岡",            elev:3013, lat:35.306, lng:138.094 },
+  { id:63, name:"四阿山",         pref:"長野・群馬",      elev:2354, lat:36.535, lng:138.333 },
+];
+
+// Dedupe
+const seen = new Set();
+const MTS = MOUNTAINS.filter(m => { if(seen.has(m.id)) return false; seen.add(m.id); return true; });
+
+let map, cityKey = 'tokyo', filterKey = 'all', modeKey = 'car', selectedId = null;
+let mMarkers = [], cityMarker = null, lineLayer = null;
+
+// Calc
+function hdist(lat1,lng1,lat2,lng2) {
+  const R=6371, dLat=(lat2-lat1)*Math.PI/180, dLng=(lng2-lng1)*Math.PI/180;
+  const a=Math.sin(dLat/2)**2+Math.cos(lat1*Math.PI/180)*Math.cos(lat2*Math.PI/180)*Math.sin(dLng/2)**2;
+  return 2*R*Math.asin(Math.sqrt(a));
+}
+function carH(m) { const c=CITIES[cityKey]; return hdist(c.lat,c.lng,m.lat,m.lng)*1.35/65; }
+function carC(m) { const d=hdist(CITIES[cityKey].lat,CITIES[cityKey].lng,m.lat,m.lng)*1.35; return Math.round((d*15+(d>30?d*3.5:0))/100)*100; }
+function trnH(m) { return hdist(CITIES[cityKey].lat,CITIES[cityKey].lng,m.lat,m.lng)*1.5/38+0.5; }
+function trnC(m) { const d=hdist(CITIES[cityKey].lat,CITIES[cityKey].lng,m.lat,m.lng)*1.5; return Math.round((d*(d<100?18:d<300?20:22)+2000)/500)*500; }
+function fmtH(h) { const m=Math.round(h*60),hh=Math.floor(m/60),mm=m%60; return hh?(mm?`${hh}時間${mm}分`:`${hh}時間`):`${mm}分`; }
+function fmtC(c) { return `¥${c.toLocaleString()}`; }
+function activeH(m) { return modeKey === 'car' ? carH(m) : trnH(m); }
+function cls(m) { const h=activeH(m); return h<=3?'near':h<=6?'mid':'far'; }
+function clsColor(c) { return c==='near'?'#2d6a4f':c==='mid'?'#d4790a':'#b83232'; }
+
+// Map init
+function initMap() {
+  map = L.map('map', { center:[36.2,137.5], zoom:5, zoomControl:false });
+  L.control.zoom({ position:'bottomright' }).addTo(map);
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+    attribution:'© OpenStreetMap © CARTO', maxZoom:19
+  }).addTo(map);
+  render();
+}
+
+function render() {
+  // Clear
+  mMarkers.forEach(m => map.removeLayer(m));
+  mMarkers = [];
+  if (lineLayer) { map.removeLayer(lineLayer); lineLayer = null; }
+  if (cityMarker) { map.removeLayer(cityMarker); cityMarker = null; }
+
+  // City pin
+  const city = CITIES[cityKey];
+  cityMarker = L.marker([city.lat, city.lng], {
+    icon: L.divIcon({
+      className:'',
+      html:`<div style="width:14px;height:14px;background:white;border:2.5px solid #333;border-radius:50%;box-shadow:0 1px 6px rgba(0,0,0,0.2)"></div>`,
+      iconSize:[14,14], iconAnchor:[7,7]
+    })
+  }).addTo(map);
+
+  // Mountains
+  MTS.forEach(m => {
+    const c = cls(m);
+    const color = clsColor(c);
+    const isSelected = m.id === selectedId;
+    const size = isSelected ? 16 : 10;
+
+    if (filterKey !== 'all' && c !== filterKey) return;
+
+    const layer = L.marker([m.lat, m.lng], {
+      icon: L.divIcon({
+        className:'',
+        html:`<div style="width:${size}px;height:${size}px;background:${color};border-radius:50%;border:${isSelected?'2.5px solid white':'1.5px solid rgba(255,255,255,0.8)'};box-shadow:0 1px 5px rgba(0,0,0,0.25);cursor:pointer;"></div>`,
+        iconSize:[size,size], iconAnchor:[size/2,size/2]
+      })
+    }).addTo(map).on('click', () => selectMtn(m));
+
+    mMarkers.push(layer);
+  });
+
+  // Line for selected
+  if (selectedId) {
+    const m = MTS.find(x=>x.id===selectedId);
+    if (m) {
+      lineLayer = L.polyline([[city.lat,city.lng],[m.lat,m.lng]], {
+        color:'#888', weight:1.5, opacity:0.4, dashArray:'5 5'
+      }).addTo(map);
+    }
+  }
+
+  updateStats();
+}
+
+function selectMtn(m) {
+  selectedId = m.id;
+  render();
+
+  const ch=carH(m), cc=carC(m), th=trnH(m), tc=trnC(m);
+  const primary = modeKey === 'car'
+    ? `<div class="detail-card">
+        <div class="dc-label">🚗 車</div>
+        <div class="dc-right"><div class="dc-time">${fmtH(ch)}</div><div class="dc-cost">${fmtC(cc)}</div></div>
+      </div>`
+    : `<div class="detail-card">
+        <div class="dc-label">🚃 公共交通</div>
+        <div class="dc-right"><div class="dc-time">${fmtH(th)}</div><div class="dc-cost">${fmtC(tc)}</div></div>
+      </div>`;
+  const secondary = modeKey === 'car'
+    ? `<div class="detail-card" style="opacity:0.5">
+        <div class="dc-label">🚃 公共交通</div>
+        <div class="dc-right"><div class="dc-time" style="font-size:13px">${fmtH(th)}</div><div class="dc-cost">${fmtC(tc)}</div></div>
+      </div>`
+    : `<div class="detail-card" style="opacity:0.5">
+        <div class="dc-label">🚗 車</div>
+        <div class="dc-right"><div class="dc-time" style="font-size:13px">${fmtH(ch)}</div><div class="dc-cost">${fmtC(cc)}</div></div>
+      </div>`;
+  document.getElementById('detail-area').innerHTML = `
+    <div class="detail-block">
+      <div>
+        <div class="detail-name">${m.name}</div>
+        <div class="detail-meta">▲${m.elev.toLocaleString()}m ／ ${m.pref}</div>
+      </div>
+      <div class="detail-cards">
+        ${primary}
+        ${secondary}
+      </div>
+      <div class="detail-note">※ 直線距離ベースの概算値</div>
+    </div>
+  `;
+}
+
+function updateStats() {
+  const near = MTS.filter(m=>cls(m)==='near').length;
+  const mid  = MTS.filter(m=>cls(m)==='mid').length;
+  const far  = MTS.filter(m=>cls(m)==='far').length;
+  document.getElementById('c-near').textContent = near;
+  document.getElementById('c-mid').textContent  = mid;
+  document.getElementById('c-far').textContent  = far;
+  document.getElementById('stats-city').textContent = CITIES[cityKey].name;
+  document.getElementById('legend-label').textContent =
+    modeKey === 'car' ? '凡例（車での所要時間）' : '凡例（公共交通での所要時間）';
+}
+
+function onModeChange() {
+  modeKey = document.getElementById('mode-select').value;
+  render();
+  if (selectedId) {
+    const m = MTS.find(x=>x.id===selectedId);
+    if (m) selectMtn(m);
+  }
+}
+
+function onCityChange() {
+  cityKey = document.getElementById('city-select').value;
+  selectedId = null;
+  document.getElementById('detail-area').innerHTML = `<div class="detail-empty">マーカーをクリックすると詳細が表示されます</div>`;
+  render();
+}
+
+function onFilterChange() {
+  filterKey = document.getElementById('filter-select').value;
+  render();
+}
+
+initMap();
+</script>
+</body>
+</html>
